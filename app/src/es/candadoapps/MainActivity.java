@@ -1,0 +1,443 @@
+package es.candadoapps;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Primeros pasos y, después, la lista de apps para elegir cuáles se bloquean. */
+public final class MainActivity extends Activity {
+    private static final int[] MARGENES = {0, 30, 60, 300};
+    private static final String[] MARGENES_TXT = {"Siempre, en cuanto se sale de la app", "Si han pasado 30 segundos",
+            "Si ha pasado 1 minuto", "Si han pasado 5 minutos"};
+    private static boolean abierta;
+
+    static final class Fila {
+        String app, nombre;
+        Drawable icono;
+    }
+
+    private Datos datos;
+    private byte[] nuevo;
+    private List<Fila> todas;
+    private final List<Fila> vistas = new ArrayList<>();
+    private Set<String> bloqueadas = new HashSet<>();
+    private BaseAdapter adaptador;
+    private String busca = "";
+    private String pantalla = "";
+
+    static void abrir() {
+        abierta = true;
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        datos = new Datos(this);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (datos.configurado() && !abierta) {
+            pantalla = "";
+            Pinta.poner(this, new View(this));
+            startActivity(BloqueoActivity.para(this, getPackageName()));
+            return;
+        }
+        pintar();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        abierta = false;
+    }
+
+    private void pintar() {
+        if (!BloqueoActivity.hayHuella(this) && !datos.configurado()) paso("huella");
+        else if (nuevo != null || !datos.configurado()) paso("codigo");
+        else if (!Apps.servicioActivo(this)) paso("servicio");
+        else lista();
+    }
+
+    // --- Primeros pasos ---
+
+    private void paso(String cual) {
+        if (pantalla.equals(cual)) return;
+        pantalla = cual;
+        LinearLayout l = Pinta.columna(this);
+        int m = Pinta.dp(this, 24);
+        l.setPadding(m, m, m, m);
+        if (cual.equals("huella")) pasoHuella(l);
+        else if (cual.equals("codigo")) pasoCodigo(l);
+        else pasoServicio(l);
+        ScrollView s = new ScrollView(this);
+        s.addView(l);
+        Pinta.poner(this, s);
+    }
+
+    private void cabecera(LinearLayout l, String titulo, String texto) {
+        l.addView(Pinta.texto(this, titulo, 26, Pinta.TEXTO, true));
+        l.addView(Pinta.texto(this, texto, 16, Pinta.SUAVE, false), Pinta.ancho(this, 10));
+    }
+
+    private void pasoHuella(LinearLayout l) {
+        cabecera(l, "Primero, tu huella", "Este móvil no tiene ninguna huella guardada. Añádela en Ajustes, "
+                + "«Seguridad y privacidad», y vuelve aquí.");
+        l.addView(Pinta.boton(this, "Abrir los ajustes de seguridad", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                abrir(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+            }
+        }), Pinta.ancho(this, 24));
+    }
+
+    private void pasoCodigo(LinearLayout l) {
+        if (nuevo == null) nuevo = Totp.nuevoSecreto();
+        final String enlace = Totp.enlace(nuevo, android.os.Build.MODEL);
+        cabecera(l, "Tu código de respaldo", "Si la huella falla " + Datos.MAX_HUELLA + " veces, solo se entrará con el "
+                + "código de Microsoft Authenticator o Google Authenticator.\n\nLo más seguro es guardarlo en otro móvil "
+                + "de casa: abre allí la app, elige añadir una cuenta («Otra» en la de Microsoft) y lee este QR.");
+        LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(Pinta.dp(this, 260), Pinta.dp(this, 260));
+        q.gravity = Gravity.CENTER_HORIZONTAL;
+        q.topMargin = Pinta.dp(this, 20);
+        l.addView(new QrView(this, enlace), q);
+        l.addView(Pinta.boton(this, "Guardarlo también en este móvil", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                abrir(new Intent(Intent.ACTION_VIEW, Uri.parse(enlace)));
+            }
+        }), Pinta.ancho(this, 20));
+        String clave = Totp.base32(nuevo).replaceAll("(.{4})(?!$)", "$1 ");
+        TextView t = Pinta.texto(this, "Clave para escribirla a mano:\n" + clave, 15, Pinta.SUAVE, false);
+        t.setTextIsSelectable(true);
+        l.addView(t, Pinta.ancho(this, 16));
+        l.addView(Pinta.texto(this, "Escribe ahora el código de 6 cifras que sale en esa app:", 16, Pinta.TEXTO, true),
+                Pinta.ancho(this, 24));
+        final EditText e = Pinta.campo(this, "Código de 6 cifras");
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        l.addView(e, Pinta.ancho(this, 10));
+        final TextView aviso = Pinta.texto(this, "", 15, Pinta.ERROR, false);
+        l.addView(aviso, Pinta.ancho(this, 8));
+        l.addView(Pinta.boton(this, "Comprobar y guardar", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                long p = Totp.comprobar(nuevo, e.getText().toString().replace(" ", ""), System.currentTimeMillis(), 0);
+                if (p < 0) {
+                    aviso.setText("Ese código no vale. Comprueba que los dos móviles tengan la hora automática.");
+                    return;
+                }
+                try {
+                    datos.guardarSecreto(nuevo, p);
+                } catch (Exception x) {
+                    aviso.setText("El móvil no ha dejado guardar la clave: " + x.getMessage());
+                    return;
+                }
+                nuevo = null;
+                abierta = true;
+                pintar();
+            }
+        }), Pinta.ancho(this, 8));
+        if (datos.configurado()) {
+            l.addView(Pinta.boton(this, "Dejar el que tenía", false, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    nuevo = null;
+                    pintar();
+                }
+            }), Pinta.ancho(this, 12));
+        }
+    }
+
+    private void pasoServicio(LinearLayout l) {
+        cabecera(l, "Activa el candado", "Para saber qué app se abre, Android pide el permiso de Accesibilidad. "
+                + "Candado solo mira el nombre de la app: no lee la pantalla ni lo que escribes, y no usa internet.\n\n"
+                + "1. Pulsa «Abrir Accesibilidad».\n2. Entra en «Aplicaciones instaladas».\n"
+                + "3. Elige «Candado» y actívalo.");
+        l.addView(Pinta.boton(this, "Abrir Accesibilidad", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                abrir(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            }
+        }), Pinta.ancho(this, 24));
+        l.addView(Pinta.texto(this, "¿Sale «Ajuste restringido»?", 18, Pinta.TEXTO, true), Pinta.ancho(this, 32));
+        l.addView(Pinta.texto(this, "Es normal en apps instaladas fuera de Play Store. Intenta activarlo una vez, vuelve "
+                + "aquí, abre la ficha de la app, toca los tres puntos de arriba y elige «Permitir ajustes "
+                + "restringidos». Después repite los pasos.", 16, Pinta.SUAVE, false), Pinta.ancho(this, 8));
+        l.addView(Pinta.boton(this, "Abrir la ficha de la app", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                abrir(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+            }
+        }), Pinta.ancho(this, 16));
+    }
+
+    private void abrir(Intent i) {
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "No hay ninguna app instalada para abrir esto", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // --- Lista de apps ---
+
+    private void lista() {
+        bloqueadas = datos.bloqueadas();
+        if (pantalla.equals("lista")) {
+            cargar();
+            return;
+        }
+        pantalla = "lista";
+        busca = "";
+        LinearLayout l = Pinta.columna(this);
+        int m = Pinta.dp(this, 20);
+        LinearLayout arriba = Pinta.columna(this);
+        arriba.setPadding(m, m, m, Pinta.dp(this, 12));
+        arriba.addView(Pinta.texto(this, "Candado", 26, Pinta.TEXTO, true));
+        EditText b = Pinta.campo(this, "Buscar una app");
+        b.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int x, int y, int z) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int x, int y, int z) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable e) {
+                busca = simple(e.toString());
+                filtrar();
+            }
+        });
+        arriba.addView(b, Pinta.ancho(this, 14));
+        l.addView(arriba);
+
+        final ListView v = new ListView(this);
+        v.setDivider(null);
+        v.setSelector(android.R.color.transparent);
+        v.addHeaderView(opciones(), null, false);
+        adaptador = new Adaptador();
+        v.setAdapter(adaptador);
+        v.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> a, View f, int i, long id) {
+                int n = i - v.getHeaderViewsCount();
+                if (n < 0 || n >= vistas.size()) return;
+                String app = vistas.get(n).app;
+                boolean si = !bloqueadas.contains(app);
+                datos.bloquear(app, si);
+                if (si) bloqueadas.add(app);
+                else bloqueadas.remove(app);
+                adaptador.notifyDataSetChanged();
+            }
+        });
+        l.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        l.setFocusableInTouchMode(true); // Para que el teclado no salga solo.
+        Pinta.poner(this, l);
+        cargar();
+    }
+
+    private View opciones() {
+        LinearLayout l = Pinta.columna(this);
+        int m = Pinta.dp(this, 20);
+        l.setPadding(m, 0, m, Pinta.dp(this, 8));
+
+        final Switch s = new Switch(this);
+        s.setChecked(datos.proteger());
+        s.setClickable(false);
+        s.setFocusable(false);
+        l.addView(opcion("Proteger el candado", "Pide la huella también en Ajustes, en las tiendas de apps y al instalar "
+                + "o desinstalar. Sin esto, cualquiera podría quitarlo.", s, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                datos.proteger(!datos.proteger());
+                s.setChecked(datos.proteger());
+            }
+        }));
+
+        final TextView cada = Pinta.texto(this, "", 15, Pinta.SUAVE, false);
+        cada.setText(MARGENES_TXT[margen()]);
+        l.addView(opcion("Volver a pedir la huella", cada, null, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Volver a pedir la huella")
+                        .setSingleChoiceItems(MARGENES_TXT, margen(), new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface d, int i) {
+                                datos.margen(MARGENES[i]);
+                                cada.setText(MARGENES_TXT[i]);
+                                d.dismiss();
+                            }
+                        }).show();
+            }
+        }));
+
+        l.addView(opcion("Cambiar el código de respaldo", "Crea un QR nuevo para el Authenticator. El anterior deja de valer.",
+                null, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                nuevo = Totp.nuevoSecreto();
+                pintar();
+            }
+        }));
+        l.addView(Pinta.texto(this, "Elige las apps que piden huella", 18, Pinta.TEXTO, true), Pinta.ancho(this, 20));
+        l.addView(Pinta.texto(this, "No salen el teléfono, el teclado ni las apps Authenticator, para que siempre puedas "
+                + "llamar y ver el código.", 14, Pinta.SUAVE, false), Pinta.ancho(this, 4));
+        return l;
+    }
+
+    private int margen() {
+        for (int i = 0; i < MARGENES.length; i++) if (MARGENES[i] == datos.margen()) return i;
+        return 0;
+    }
+
+    private View opcion(String titulo, String texto, View derecha, View.OnClickListener al) {
+        return opcion(titulo, Pinta.texto(this, texto, 15, Pinta.SUAVE, false), derecha, al);
+    }
+
+    private View opcion(String titulo, TextView texto, View derecha, View.OnClickListener al) {
+        LinearLayout f = new LinearLayout(this);
+        f.setGravity(Gravity.CENTER_VERTICAL);
+        int m = Pinta.dp(this, 16);
+        f.setPadding(m, m, m, m);
+        f.setBackground(Pinta.caja(this, Pinta.TARJETA, 18));
+        LinearLayout t = Pinta.columna(this);
+        t.addView(Pinta.texto(this, titulo, 17, Pinta.TEXTO, true));
+        t.addView(texto, Pinta.ancho(this, 2));
+        f.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (derecha != null) f.addView(derecha);
+        f.setOnClickListener(al);
+        LinearLayout.LayoutParams p = Pinta.ancho(this, 0);
+        p.bottomMargin = Pinta.dp(this, 10);
+        f.setLayoutParams(p);
+        return f;
+    }
+
+    private void cargar() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final List<Fila> l = new ArrayList<>();
+                PackageManager pm = getPackageManager();
+                Set<String> fuera = Apps.intocables(MainActivity.this);
+                for (ResolveInfo r : Apps.conIcono(MainActivity.this)) {
+                    String app = r.activityInfo.packageName;
+                    if (Apps.sensible(app) || !fuera.add(app)) continue;
+                    Fila f = new Fila();
+                    f.app = app;
+                    f.nombre = Apps.nombre(MainActivity.this, app).toString();
+                    f.icono = r.activityInfo.applicationInfo.loadIcon(pm);
+                    l.add(f);
+                }
+                final Collator c = Collator.getInstance();
+                final Set<String> antes = datos.bloqueadas();
+                Collections.sort(l, new Comparator<Fila>() {
+                    @Override
+                    public int compare(Fila a, Fila b) {
+                        boolean x = antes.contains(a.app), y = antes.contains(b.app);
+                        return x != y ? (x ? -1 : 1) : c.compare(a.nombre, b.nombre);
+                    }
+                });
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        todas = l;
+                        filtrar();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void filtrar() {
+        if (todas == null || adaptador == null) return;
+        vistas.clear();
+        for (Fila f : todas) if (simple(f.nombre).contains(busca)) vistas.add(f);
+        adaptador.notifyDataSetChanged();
+    }
+
+    private static String simple(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT).trim();
+    }
+
+    private final class Adaptador extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return vistas.size();
+        }
+
+        @Override
+        public Object getItem(int i) {
+            return vistas.get(i);
+        }
+
+        @Override
+        public long getItemId(int i) {
+            return i;
+        }
+
+        @Override
+        public View getView(int i, View v, ViewGroup p) {
+            MainActivity c = MainActivity.this;
+            LinearLayout f = (LinearLayout) v;
+            if (f == null) {
+                f = new LinearLayout(c);
+                f.setGravity(Gravity.CENTER_VERTICAL);
+                f.setMinimumHeight(Pinta.dp(c, 64));
+                f.setPadding(Pinta.dp(c, 24), Pinta.dp(c, 8), Pinta.dp(c, 36), Pinta.dp(c, 8));
+                f.addView(new ImageView(c), new LinearLayout.LayoutParams(Pinta.dp(c, 40), Pinta.dp(c, 40)));
+                LinearLayout.LayoutParams t = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                t.leftMargin = Pinta.dp(c, 16);
+                t.rightMargin = Pinta.dp(c, 12);
+                f.addView(Pinta.texto(c, "", 17, Pinta.TEXTO, false), t);
+                Switch s = new Switch(c);
+                s.setClickable(false);
+                s.setFocusable(false);
+                f.addView(s);
+            }
+            Fila x = vistas.get(i);
+            ((ImageView) f.getChildAt(0)).setImageDrawable(x.icono);
+            ((TextView) f.getChildAt(1)).setText(x.nombre);
+            ((Switch) f.getChildAt(2)).setChecked(bloqueadas.contains(x.app));
+            return f;
+        }
+    }
+}
