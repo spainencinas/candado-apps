@@ -61,6 +61,20 @@ final class Datos {
         p.edit().putInt("margen", segundos).commit();
     }
 
+    /** Si una versión no se pudo instalar, no se insiste con ella hasta pasada una hora. */
+    boolean tocaActualizar(long version) {
+        return p.getLong("versionIntentada", 0) != version
+                || Math.abs(System.currentTimeMillis() - p.getLong("intento", 0)) > 3600000;
+    }
+
+    void actualizando(long version) {
+        p.edit().putLong("versionIntentada", version).putLong("intento", System.currentTimeMillis()).commit();
+    }
+
+    boolean recienActualizada() {
+        return Math.abs(System.currentTimeMillis() - p.getLong("intento", 0)) < 300000;
+    }
+
     // --- Authenticator ---
 
     boolean configurado() {

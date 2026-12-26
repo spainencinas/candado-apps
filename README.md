@@ -9,7 +9,8 @@ App para Android (9 o posterior) que pide la huella para abrir las apps que elij
 - «Tus apps»: dentro de Candado están las apps bloqueadas y se abren desde ahí sin pedir la huella otra vez.
 - Al apagar la pantalla se vuelve a cerrar todo.
 - Webs bloqueadas (Family Link, Nintendo o las que añadas): el navegador no las abre hasta poner la huella. Luego quedan abiertas 10 minutos o hasta apagar la pantalla.
-- No manda datos a nadie. Usa internet solo para pasar al DNS de siempre las búsquedas de direcciones de los navegadores.
+- No manda datos a nadie. Usa internet solo para pasar al DNS de siempre las búsquedas de direcciones de los navegadores y para buscar versiones nuevas aquí.
+- Al abrirla mira si hay una versión nueva en este repositorio y se actualiza sola. Android solo acepta la actualización si lleva la misma firma.
 
 ## Instalar en un Samsung
 
@@ -43,4 +44,4 @@ Es una VPN local: Android la muestra con el icono de una llave, pero no hay ning
 
 ## Compilar
 
-`app/compilar.sh` pasa las pruebas de `pruebas/`, compila y firma. La llave de firma no está aquí y nunca debe subirse: sin ella, para actualizar habría que desinstalar y volver a instalar.
+`app/compilar.sh` pasa las pruebas de `pruebas/`, compila, firma y apunta el número en `version.txt`, que es lo que miran los móviles. Para publicar, sube VERSION y sube a main `candado.apk` y `version.txt` juntos. Si el repositorio pasa a ser privado, deja de actualizarse. La llave de firma no está aquí y nunca debe subirse: sin ella, para actualizar habría que desinstalar y volver a instalar.

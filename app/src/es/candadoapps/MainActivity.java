@@ -114,8 +114,11 @@ public final class MainActivity extends Activity {
         if (!BloqueoActivity.hayHuella(this) && !datos.configurado()) paso("huella");
         else if (nuevo != null || !datos.configurado()) paso("codigo");
         else if (!Apps.permisos(this)) paso("permisos");
-        else if (eligiendo || datos.bloqueadas().isEmpty()) lista();
-        else inicio();
+        else {
+            if (eligiendo || datos.bloqueadas().isEmpty()) lista();
+            else inicio();
+            Actualizador.buscar(this, false);
+        }
     }
 
     @Override
@@ -508,6 +511,13 @@ public final class MainActivity extends Activity {
             public void onClick(View v) {
                 nuevo = Totp.nuevoSecreto();
                 pintar();
+            }
+        }));
+        l.addView(opcion("Versión " + Actualizador.instalada(this), "Se actualiza sola al abrirla. Toca para buscar ahora.",
+                null, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Actualizador.buscar(MainActivity.this, true);
             }
         }));
         l.addView(Pinta.texto(this, "Elige las apps que piden huella", 18, Pinta.TEXTO, true), Pinta.ancho(this, 20));

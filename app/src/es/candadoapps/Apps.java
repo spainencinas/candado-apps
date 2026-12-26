@@ -37,6 +37,10 @@ final class Apps {
         return SENSIBLES.contains(app);
     }
 
+    static void dejarInstalador() {
+        for (String s : SENSIBLES) if (s.endsWith("packageinstaller")) VigilanteService.REGLAS.abrir(s);
+    }
+
     static Set<String> inicios(Context c) {
         Set<String> s = new HashSet<>();
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);

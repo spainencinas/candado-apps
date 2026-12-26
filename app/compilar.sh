@@ -21,3 +21,4 @@ dalvik-exchange --dex --min-sdk-version=28 --output="$S/classes.dex" "$S/clases"
 zipalign -f 4 "$S/base.apk" "$S/lista.apk"
 apksigner sign --ks "$LLAVE" --ks-pass env:CLAVE_LLAVE --out "$SALIDA" "$S/lista.apk"
 apksigner verify --print-certs "$SALIDA" | grep -v WARNING
+echo "$VERSION" > ../version.txt
