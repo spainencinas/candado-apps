@@ -21,6 +21,7 @@ import android.view.WindowManager;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
+import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -57,6 +58,9 @@ public final class MainActivity extends Activity {
     private BaseAdapter adaptador;
     private String busca = "";
     private String pantalla = "";
+    private boolean eligiendo;
+    private final List<Fila> mias = new ArrayList<>();
+    private BaseAdapter adaptadorMias;
 
     static void abrir() {
         abierta = true;
@@ -85,13 +89,146 @@ public final class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         abierta = false;
+        eligiendo = false;
     }
 
     private void pintar() {
         if (!BloqueoActivity.hayHuella(this) && !datos.configurado()) paso("huella");
         else if (nuevo != null || !datos.configurado()) paso("codigo");
         else if (!Apps.servicioActivo(this)) paso("servicio");
-        else lista();
+        else if (eligiendo || datos.bloqueadas().isEmpty()) lista();
+        else inicio();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (pantalla.equals("lista") && !datos.bloqueadas().isEmpty()) {
+            eligiendo = false;
+            inicio();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    // --- Tus apps: desde aquí se abren sin pedir la huella otra vez ---
+
+    private void inicio() {
+        bloqueadas = datos.bloqueadas();
+        if (pantalla.equals("inicio")) {
+            cargar();
+            return;
+        }
+        pantalla = "inicio";
+        LinearLayout l = Pinta.columna(this);
+        int m = Pinta.dp(this, 20);
+        LinearLayout arriba = Pinta.columna(this);
+        arriba.setPadding(m, m, m, Pinta.dp(this, 12));
+        arriba.addView(Pinta.texto(this, "Tus apps", 26, Pinta.TEXTO, true));
+        arriba.addView(Pinta.texto(this, "Toca una para abrirla.", 15, Pinta.SUAVE, false), Pinta.ancho(this, 4));
+        l.addView(arriba);
+
+        GridView g = new GridView(this);
+        g.setNumColumns(GridView.AUTO_FIT);
+        g.setColumnWidth(Pinta.dp(this, 84));
+        g.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        g.setVerticalSpacing(Pinta.dp(this, 8));
+        g.setPadding(Pinta.dp(this, 12), 0, Pinta.dp(this, 12), 0);
+        adaptadorMias = new AdaptadorMias();
+        g.setAdapter(adaptadorMias);
+        g.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> a, View f, int i, long id) {
+                if (i < mias.size()) lanzar(mias.get(i).app);
+            }
+        });
+        l.addView(g, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout abajo = Pinta.columna(this);
+        abajo.setPadding(m, Pinta.dp(this, 8), m, m);
+        abajo.addView(Pinta.boton(this, "Elegir apps y opciones", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                eligiendo = true;
+                lista();
+            }
+        }), Pinta.ancho(this, 0));
+        abajo.addView(Pinta.boton(this, "Ocultarlas del escritorio", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ayudaOcultar();
+            }
+        }), Pinta.ancho(this, 10));
+        l.addView(abajo);
+        Pinta.poner(this, l);
+        filtrar();
+        cargar();
+    }
+
+    private void lanzar(String app) {
+        Intent i = getPackageManager().getLaunchIntentForPackage(app);
+        if (i == null) {
+            Toast.makeText(this, "Esta app no se puede abrir", Toast.LENGTH_LONG).show();
+            return;
+        }
+        // Ya se ha puesto la huella para entrar en Candado.
+        VigilanteService.REGLAS.abrir(app);
+        abrir(i);
+    }
+
+    private void ayudaOcultar() {
+        new AlertDialog.Builder(this).setTitle("Ocultarlas del escritorio")
+                .setMessage("Esto lo hace el propio Samsung:\n\n"
+                        + "1. Mantén el dedo en un hueco vacío de la pantalla de inicio.\n"
+                        + "2. Toca «Ajustes».\n"
+                        + "3. Entra en «Ocultar aplicaciones en pantallas Inicio y Aplicaciones».\n"
+                        + "4. Marca las mismas apps que ves aquí y confirma con el botón de abajo («Listo» u «OK»).\n\n"
+                        + "Siguen instaladas y se abren desde Candado. No ocultes Candado.")
+                .setPositiveButton("Ir a la pantalla de inicio", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        abrir(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    }
+                }).setNegativeButton("Cerrar", null).show();
+    }
+
+    private final class AdaptadorMias extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return mias.size();
+        }
+
+        @Override
+        public Object getItem(int i) {
+            return mias.get(i);
+        }
+
+        @Override
+        public long getItemId(int i) {
+            return i;
+        }
+
+        @Override
+        public View getView(int i, View v, ViewGroup p) {
+            MainActivity c = MainActivity.this;
+            LinearLayout f = (LinearLayout) v;
+            if (f == null) {
+                f = Pinta.columna(c);
+                f.setGravity(Gravity.CENTER_HORIZONTAL);
+                f.setPadding(Pinta.dp(c, 4), Pinta.dp(c, 10), Pinta.dp(c, 4), Pinta.dp(c, 10));
+                f.addView(new ImageView(c), new LinearLayout.LayoutParams(Pinta.dp(c, 56), Pinta.dp(c, 56)));
+                TextView t = Pinta.texto(c, "", 13, Pinta.TEXTO, false);
+                t.setGravity(Gravity.CENTER);
+                t.setLines(2);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                f.addView(t, Pinta.ancho(c, 6));
+            }
+            Fila x = mias.get(i);
+            ((ImageView) f.getChildAt(0)).setImageDrawable(x.icono);
+            ((TextView) f.getChildAt(1)).setText(x.nombre);
+            return f;
+        }
     }
 
     // --- Primeros pasos ---
@@ -224,12 +361,24 @@ public final class MainActivity extends Activity {
             return;
         }
         pantalla = "lista";
+        eligiendo = true;
         busca = "";
         LinearLayout l = Pinta.columna(this);
         int m = Pinta.dp(this, 20);
         LinearLayout arriba = Pinta.columna(this);
         arriba.setPadding(m, m, m, Pinta.dp(this, 12));
         arriba.addView(Pinta.texto(this, "Candado", 26, Pinta.TEXTO, true));
+        arriba.addView(Pinta.boton(this, "Ver tus apps", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (datos.bloqueadas().isEmpty()) {
+                    Toast.makeText(MainActivity.this, "Marca primero alguna app", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                eligiendo = false;
+                inicio();
+            }
+        }), Pinta.ancho(this, 12));
         EditText b = Pinta.campo(this, "Buscar una app");
         b.addTextChangedListener(new TextWatcher() {
             @Override
@@ -387,7 +536,11 @@ public final class MainActivity extends Activity {
     }
 
     private void filtrar() {
-        if (todas == null || adaptador == null) return;
+        if (todas == null) return;
+        mias.clear();
+        for (Fila f : todas) if (bloqueadas.contains(f.app)) mias.add(f);
+        if (adaptadorMias != null) adaptadorMias.notifyDataSetChanged();
+        if (adaptador == null) return;
         vistas.clear();
         for (Fila f : todas) if (simple(f.nombre).contains(busca)) vistas.add(f);
         adaptador.notifyDataSetChanged();
