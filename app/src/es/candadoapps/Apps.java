@@ -19,11 +19,13 @@ import java.util.Set;
 
 /** Qué es cada app del móvil: pantalla de inicio, teclado, Ajustes... */
 final class Apps {
+    /** La ventana de Android desde la que se puede desconectar el filtro de webs. */
+    static final String VPN = "com.android.vpndialogs";
     static final Set<String> AUTENTICADORES = new HashSet<>(Arrays.asList(
             "com.azure.authenticator", "com.google.android.apps.authenticator2"));
     /** Sitios desde los que se puede desactivar o desinstalar el candado. */
     private static final Set<String> SENSIBLES = new HashSet<>(Arrays.asList(
-            "com.android.settings", "com.samsung.accessibility",
+            "com.android.settings", "com.samsung.accessibility", VPN,
             "com.google.android.packageinstaller", "com.android.packageinstaller",
             "com.samsung.android.packageinstaller",
             "com.android.vending", "com.sec.android.app.samsungapps"));
@@ -62,6 +64,22 @@ final class Apps {
         TelecomManager t = c.getSystemService(TelecomManager.class);
         if (t != null && t.getDefaultDialerPackage() != null) s.add(t.getDefaultDialerPackage());
         s.add("com.samsung.android.incallui");
+        return s;
+    }
+
+    /** Las apps con las que se pueden abrir webs, más la de Google, que tiene su propio navegador dentro. */
+    static Set<String> navegadores(Context c) {
+        Set<String> s = new HashSet<>();
+        PackageManager pm = c.getPackageManager();
+        for (String u : new String[]{"https://ejemplo.invalid", "http://ejemplo.invalid"}) {
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addCategory(Intent.CATEGORY_BROWSABLE);
+            for (ResolveInfo r : pm.queryIntentActivities(i, PackageManager.MATCH_ALL)) s.add(r.activityInfo.packageName);
+        }
+        for (String x : new String[]{"com.android.chrome", "com.sec.android.app.sbrowser",
+                "com.google.android.googlequicksearchbox"}) {
+            if (pm.getLaunchIntentForPackage(x) != null) s.add(x);
+        }
+        s.remove(c.getPackageName());
         return s;
     }
 

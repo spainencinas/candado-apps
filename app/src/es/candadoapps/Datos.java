@@ -37,6 +37,14 @@ final class Datos {
         p.edit().putStringSet("bloqueadas", s).commit();
     }
 
+    Set<String> webs() {
+        return new HashSet<>(p.getStringSet("webs", new HashSet<String>()));
+    }
+
+    void webs(Set<String> s) {
+        p.edit().putStringSet("webs", new HashSet<>(s)).commit();
+    }
+
     boolean proteger() {
         return p.getBoolean("proteger", true);
     }

@@ -8,7 +8,8 @@ App para Android (9 o posterior) que pide la huella para abrir las apps que elij
 - Tras 5 códigos malos hay que esperar: 30 segundos, 1 minuto, 2 minutos... hasta 1 hora.
 - «Tus apps»: dentro de Candado están las apps bloqueadas y se abren desde ahí sin pedir la huella otra vez.
 - Al apagar la pantalla se vuelve a cerrar todo.
-- No tiene permiso de internet. Nada sale del móvil.
+- Webs bloqueadas (Family Link, Nintendo o las que añadas): el navegador no las abre hasta poner la huella. Luego quedan abiertas 10 minutos o hasta apagar la pantalla.
+- No manda datos a nadie. Usa internet solo para pasar al DNS de siempre las búsquedas de direcciones de los navegadores.
 
 ## Instalar en un Samsung
 
@@ -30,6 +31,15 @@ Lo hace el propio Samsung, porque Android no deja que una app oculte otras: mant
 - Tarda una fracción de segundo en tapar la app, así que puede verse un instante.
 - Android deja parar cualquier app desde el panel de apps activas en segundo plano. Candado intenta volver a arrancar solo en un minuto o dos.
 - El teléfono, el teclado y las apps Authenticator no se pueden bloquear.
+
+## El filtro de webs
+
+Es una VPN local: Android la muestra con el icono de una llave, pero no hay ningún servidor fuera. Solo recibe las búsquedas de direcciones de los navegadores.
+
+- Android admite una sola VPN a la vez. Con Tailscale u otra encendida, las webs no se filtran.
+- Una página que ya estaba abierta puede seguir funcionando un rato: cierra la pestaña al terminar.
+- Solo filtra navegadores, no las webs que se abren dentro de otras apps.
+- Con un DNS privado puesto a mano en el móvil, no funciona. La app avisa.
 
 ## Compilar
 

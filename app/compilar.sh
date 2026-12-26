@@ -5,7 +5,7 @@
 # Para publicar una versión nueva, sube VERSION.
 set -e
 cd "$(dirname "$0")"
-P="$(mktemp -d)"; javac -encoding UTF-8 -d "$P" src/es/candadoapps/{Totp,Qr,Reglas}.java ../pruebas/Pruebas.java
+P="$(mktemp -d)"; javac -encoding UTF-8 -d "$P" src/es/candadoapps/{Totp,Qr,Reglas,Dns}.java ../pruebas/Pruebas.java
 java -cp "$P" es.candadoapps.Pruebas > /dev/null; rm -rf "$P"
 VERSION="${VERSION:?Falta VERSION, por ejemplo VERSION=2}"
 SALIDA=../candado.apk

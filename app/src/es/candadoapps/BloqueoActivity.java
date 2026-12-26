@@ -31,6 +31,8 @@ import javax.crypto.Cipher;
 
 /** La pantalla que tapa una app hasta que se pone la huella, o el código si ha habido demasiados errores. */
 public final class BloqueoActivity extends Activity {
+    /** Delante de una dirección, indica que lo bloqueado es una web y no una app. */
+    static final String WEB = "web:";
     private static final String APP = "app";
     private static boolean delante;
 
@@ -133,9 +135,10 @@ public final class BloqueoActivity extends Activity {
         app = nueva;
         cancelar();
         preguntado = false;
-        titulo.setText(Apps.nombre(this, app));
+        boolean web = app.startsWith(WEB);
+        titulo.setText(web ? app.substring(WEB.length()) : Apps.nombre(this, app));
         try {
-            icono.setImageDrawable(getPackageManager().getApplicationIcon(app));
+            icono.setImageDrawable(getPackageManager().getApplicationIcon(web ? getPackageName() : app));
         } catch (PackageManager.NameNotFoundException e) {
             icono.setImageDrawable(null);
         }
@@ -331,7 +334,11 @@ public final class BloqueoActivity extends Activity {
 
     private void abrir() {
         if (app.equals(getPackageName())) MainActivity.abrir();
-        else VigilanteService.REGLAS.abrir(app);
+        else if (app.startsWith(WEB)) {
+            WebService.abrir();
+            android.widget.Toast.makeText(getApplicationContext(),
+                    "Webs abiertas 10 minutos. Recarga la página.", android.widget.Toast.LENGTH_LONG).show();
+        } else VigilanteService.REGLAS.abrir(app);
         finishAndRemoveTask();
         overridePendingTransition(0, 0);
     }

@@ -33,6 +33,10 @@ final class Reglas {
         return abiertas.containsKey(app);
     }
 
+    void cerrar(String app) {
+        abiertas.remove(app);
+    }
+
     void cerrarTodo() {
         abiertas.clear();
     }

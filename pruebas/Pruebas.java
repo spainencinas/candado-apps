@@ -41,12 +41,41 @@ public class Pruebas {
         ok(Reglas.esperaMs(4) == 0 && Reglas.esperaMs(5) == 30000 && Reglas.esperaMs(6) == 60000
                 && Reglas.esperaMs(500) == 3600000, "esperas");
 
+        // Pregunta de verdad por www.Nintendo.com dentro de un paquete IPv4/UDP.
+        byte[] d = {0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 'w', 'w', 'w', 8, 'N', 'i', 'n', 't', 'e', 'n', 'd', 'o',
+                3, 'c', 'o', 'm', 0, 0, 1, 0, 1};
+        byte[] q = new byte[28 + d.length];
+        q[0] = 0x45;
+        q[9] = 17;
+        byte[] dir = {10, 1, 1, 1, 10, 1, 1, 2, (byte) 0xC0, 1, 0, 53};
+        System.arraycopy(dir, 0, q, 12, 12);
+        System.arraycopy(d, 0, q, 28, d.length);
+        ok(Dns.inicio(q, q.length) == 28, "paquete DNS");
+        q[23] = 80;
+        ok(Dns.inicio(q, q.length) == -1, "otro puerto");
+        q[23] = 53;
+        ok(Dns.nombre(d).equals("www.nintendo.com"), "nombre");
+        ok(Dns.nombre(new byte[]{0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 60, 1, 1, 1, 1, 1}).isEmpty(), "nombre roto");
+        byte[] no = Dns.noExiste(d);
+        ok(no.length == d.length && (no[2] & 0x80) != 0 && (no[3] & 15) == 3 && no[0] == 0x12, "no existe");
+        byte[] v = Dns.vuelta(q, no);
+        int suma = 0;
+        for (int i = 0; i < 20; i += 2) suma += (v[i] & 255) << 8 | v[i + 1] & 255;
+        ok((suma & 0xffff) + (suma >> 16) == 0xffff, "suma IP");
+        ok(v[12] == 10 && v[15] == 2 && v[19] == 1 && v[21] == 53 && v[22] == (byte) 0xC0, "de vuelta");
+        java.util.List<String> w = java.util.Arrays.asList("nintendo.com", "familylink.google.com");
+        ok("nintendo.com".equals(Dns.regla("accounts.nintendo.com", w)), "subdominio");
+        ok(Dns.regla("minintendo.com", w) == null && Dns.regla("www.google.com", w) == null, "otras webs");
+        ok("algo.com".equals(Dns.limpiar(" https://www.Algo.com/cosas?x=1")), "limpiar");
+        ok("algo.es".equals(Dns.limpiar("algo.es:8080")) && Dns.limpiar("hola") == null
+                && Dns.limpiar("hola que tal.com") == null && Dns.limpiar("") == null, "limpiar raras");
+
         String[] textos = {Totp.enlace(s, "SM-A546B/DS"), Totp.enlace(Totp.nuevoSecreto(), "Un movil con nombre larguisimo de verdad"),
                 Totp.enlace(Totp.nuevoSecreto(), "")};
         for (String x : textos) {
             System.out.println("QR " + x);
             StringBuilder b = new StringBuilder();
-            for (boolean[] f : Qr.crear(x)) for (boolean v : f) b.append(v ? '1' : '0');
+            for (boolean[] f : Qr.crear(x)) for (boolean k : f) b.append(k ? '1' : '0');
             System.out.println(b);
         }
         System.err.println(n + " pruebas bien");

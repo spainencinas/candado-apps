@@ -121,7 +121,10 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (pantalla.equals("lista") && !datos.bloqueadas().isEmpty()) {
+        if (pantalla.equals("webs")) {
+            eligiendo = true;
+            lista();
+        } else if (pantalla.equals("lista") && !datos.bloqueadas().isEmpty()) {
             eligiendo = false;
             inicio();
         } else {
@@ -340,7 +343,7 @@ public final class MainActivity extends Activity {
 
     private void pasoPermisos(LinearLayout l) {
         cabecera(l, "Activa el candado", "Faltan estos permisos. Candado solo mira qué app se abre: no lee la pantalla "
-                + "ni lo que escribes, y no usa internet.");
+                + "ni lo que escribes, y no manda nada a nadie.");
         Uri yo = Uri.fromParts("package", getPackageName(), null);
         permiso(l, "1. Datos de uso", "Para saber qué app se abre. Busca «Candado» en la lista y actívalo.",
                 Apps.usoPermitido(this), new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
@@ -489,6 +492,16 @@ public final class MainActivity extends Activity {
             }
         }));
 
+        int n = datos.webs().size();
+        l.addView(opcion("Páginas web", n == 0 ? "Pide la huella para abrir webs como Family Link o Nintendo."
+                : (n == 1 ? "1 web bloqueada." : n + " webs bloqueadas.") + (WebService.permitida(this) ? ""
+                : " El filtro está apagado: entra para activarlo."), null, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                webs();
+            }
+        }));
+
         l.addView(opcion("Cambiar el código de respaldo", "Crea un QR nuevo para el Authenticator. El anterior deja de valer.",
                 null, new View.OnClickListener() {
             @Override
@@ -501,6 +514,122 @@ public final class MainActivity extends Activity {
         l.addView(Pinta.texto(this, "No salen el teléfono, el teclado ni las apps Authenticator, para que siempre puedas "
                 + "llamar y ver el código.", 14, Pinta.SUAVE, false), Pinta.ancho(this, 4));
         return l;
+    }
+
+    // --- Páginas web ---
+
+    private static final String[][] CONOCIDAS = {
+            {"Family Link", "familylink.google.com", "families.google.com"},
+            {"Nintendo", "nintendo.com"}};
+
+    private void webs() {
+        pantalla = "webs";
+        final Set<String> w = datos.webs();
+        LinearLayout l = Pinta.columna(this);
+        int m = Pinta.dp(this, 24);
+        l.setPadding(m, m, m, m);
+        cabecera(l, "Páginas web", "Al abrir una de estas webs en el navegador se pide la huella. Se abren todas durante "
+                + "10 minutos o hasta que se apague la pantalla.");
+        if (!w.isEmpty() && !WebService.permitida(this)) {
+            l.addView(Pinta.texto(this, "El filtro está apagado. Android lo llama «VPN», pero no sale del móvil: solo "
+                    + "mira qué web piden los navegadores.", 16, Pinta.ERROR, false), Pinta.ancho(this, 18));
+            l.addView(Pinta.boton(this, "Activar el filtro", true, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    activarWebs();
+                }
+            }), Pinta.ancho(this, 12));
+        }
+        if (WebService.dnsPrivado(this)) {
+            l.addView(Pinta.texto(this, "Este móvil tiene un DNS privado y el filtro no funcionará. Ponlo en "
+                    + "«Automático»: Ajustes > Conexiones > Más ajustes de conexión > DNS privado.", 16, Pinta.ERROR, false),
+                    Pinta.ancho(this, 18));
+        }
+        LinearLayout t = Pinta.columna(this);
+        l.addView(t, Pinta.ancho(this, 22));
+        final Set<String> otras = new java.util.TreeSet<>(w);
+        for (final String[] c : CONOCIDAS) {
+            final List<String> dirs = java.util.Arrays.asList(c).subList(1, c.length);
+            final boolean puesta = w.containsAll(dirs);
+            otras.removeAll(dirs);
+            Switch s = new Switch(this);
+            s.setChecked(puesta);
+            s.setClickable(false);
+            s.setFocusable(false);
+            t.addView(opcion(c[0], android.text.TextUtils.join(", ", dirs), s, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (puesta) w.removeAll(dirs);
+                    else w.addAll(dirs);
+                    guardarWebs(w);
+                }
+            }));
+        }
+        for (final String d : otras) {
+            t.addView(opcion(d, "Toca para quitarla", null, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    w.remove(d);
+                    guardarWebs(w);
+                }
+            }));
+        }
+        final EditText e = Pinta.campo(this, "Otra web, por ejemplo tiktok.com");
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        l.addView(e, Pinta.ancho(this, 10));
+        l.addView(Pinta.boton(this, "Añadir", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String d = Dns.limpiar(e.getText().toString());
+                if (d == null) {
+                    Toast.makeText(MainActivity.this, "Escribe una web, por ejemplo tiktok.com", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                w.add(d);
+                guardarWebs(w);
+            }
+        }), Pinta.ancho(this, 10));
+        l.addView(Pinta.boton(this, "Volver", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                eligiendo = true;
+                lista();
+            }
+        }), Pinta.ancho(this, 12));
+        l.setFocusableInTouchMode(true);
+        ScrollView s = new ScrollView(this);
+        s.addView(l);
+        Pinta.poner(this, s);
+    }
+
+    private void guardarWebs(Set<String> w) {
+        datos.webs(w);
+        WebService.actualizar(this);
+        if (!w.isEmpty() && !WebService.permitida(this)) activarWebs();
+        webs();
+    }
+
+    private void activarWebs() {
+        Intent i = android.net.VpnService.prepare(this);
+        if (i == null) {
+            WebService.actualizar(this);
+            return;
+        }
+        VigilanteService.REGLAS.abrir(Apps.VPN); // Es Candado quien abre esa ventana: no hay que taparla.
+        try {
+            startActivityForResult(i, 1);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Este móvil no permite el filtro de webs", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int que, int r, Intent i) {
+        super.onActivityResult(que, r, i);
+        if (que != 1) return;
+        VigilanteService.REGLAS.cerrar(Apps.VPN);
+        WebService.actualizar(this);
+        if (pantalla.equals("webs")) webs();
     }
 
     private int margen() {

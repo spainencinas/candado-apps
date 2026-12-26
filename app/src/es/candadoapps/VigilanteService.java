@@ -45,6 +45,7 @@ public final class VigilanteService extends Service {
     private long listasDe = -1;
     private String ultima = "";
     private View tapa;
+    private long ultimaWeb = -10000;
 
     // Solo las usa el hilo que mira.
     private HandlerThread hilo;
@@ -147,6 +148,7 @@ public final class VigilanteService extends Service {
             String a = i.getAction();
             if (Intent.ACTION_SCREEN_OFF.equals(a)) {
                 REGLAS.cerrarTodo();
+                WebService.cerrar();
                 quitarTapa();
                 parar();
                 // Se deja la pantalla de la huella puesta debajo del bloqueo del móvil.
@@ -190,6 +192,7 @@ public final class VigilanteService extends Service {
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
         despertador();
+        WebService.actualizar(this);
         if (getSystemService(PowerManager.class).isInteractive()) seguir();
         return START_STICKY;
     }
@@ -294,6 +297,15 @@ public final class VigilanteService extends Service {
             // Ya no estaba.
         }
         tapa = null;
+    }
+
+    /** Un navegador ha intentado abrir una web bloqueada. Solo se pide la huella si se está usando ese navegador. */
+    static void webPedida(String web) {
+        if (yo == null || BloqueoActivity.delante() || WebService.abiertas()) return;
+        long ahora = SystemClock.elapsedRealtime();
+        if (ahora - yo.ultimaWeb < 3000 || !yo.mirando || !Apps.navegadores(yo).contains(yo.ultima)) return;
+        yo.ultimaWeb = ahora;
+        yo.pedir(BloqueoActivity.WEB + web);
     }
 
     /** La pantalla de la huella ya se ve: la tapa sobra (y taparía el aviso de la huella). */
