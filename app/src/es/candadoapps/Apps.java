@@ -1,10 +1,12 @@
 package es.candadoapps;
 
-import android.content.ComponentName;
+import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.PowerManager;
+import android.os.Process;
 import android.provider.Settings;
 import android.telecom.TelecomManager;
 import android.view.inputmethod.InputMethodInfo;
@@ -77,13 +79,21 @@ final class Apps {
         }
     }
 
-    static boolean servicioActivo(Context c) {
-        String s = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (s == null) return false;
-        ComponentName yo = new ComponentName(c, VigilanteService.class);
-        for (String x : s.split(":")) {
-            if (yo.equals(ComponentName.unflattenFromString(x))) return true;
-        }
-        return false;
+    @SuppressWarnings("deprecation")
+    static boolean usoPermitido(Context c) {
+        return c.getSystemService(AppOpsManager.class).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(), c.getPackageName()) == AppOpsManager.MODE_ALLOWED;
+    }
+
+    static boolean encimaPermitido(Context c) {
+        return Settings.canDrawOverlays(c);
+    }
+
+    static boolean bateriaPermitida(Context c) {
+        return c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName());
+    }
+
+    static boolean permisos(Context c) {
+        return usoPermitido(c) && encimaPermitido(c) && bateriaPermitida(c);
     }
 }

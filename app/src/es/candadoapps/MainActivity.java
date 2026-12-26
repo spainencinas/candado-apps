@@ -76,6 +76,24 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        decidir();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pantalla.equals("permisos")) decidir(); // Al volver de dar un permiso.
+    }
+
+    private void decidir() {
+        if (datos.configurado() && !Apps.permisos(this)) {
+            // Sin permisos no hay nada que proteger todavía; aquí solo se ven los botones para darlos.
+            nuevo = null;
+            pantalla = "";
+            paso("permisos");
+            return;
+        }
+        VigilanteService.arrancar(this);
         if (datos.configurado() && !abierta) {
             pantalla = "";
             Pinta.poner(this, new View(this));
@@ -95,7 +113,7 @@ public final class MainActivity extends Activity {
     private void pintar() {
         if (!BloqueoActivity.hayHuella(this) && !datos.configurado()) paso("huella");
         else if (nuevo != null || !datos.configurado()) paso("codigo");
-        else if (!Apps.servicioActivo(this)) paso("servicio");
+        else if (!Apps.permisos(this)) paso("permisos");
         else if (eligiendo || datos.bloqueadas().isEmpty()) lista();
         else inicio();
     }
@@ -241,7 +259,7 @@ public final class MainActivity extends Activity {
         l.setPadding(m, m, m, m);
         if (cual.equals("huella")) pasoHuella(l);
         else if (cual.equals("codigo")) pasoCodigo(l);
-        else pasoServicio(l);
+        else pasoPermisos(l);
         ScrollView s = new ScrollView(this);
         s.addView(l);
         Pinta.poner(this, s);
@@ -320,21 +338,21 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void pasoServicio(LinearLayout l) {
-        cabecera(l, "Activa el candado", "Para saber qué app se abre, Android pide el permiso de Accesibilidad. "
-                + "Candado solo mira el nombre de la app: no lee la pantalla ni lo que escribes, y no usa internet.\n\n"
-                + "1. Pulsa «Abrir Accesibilidad».\n2. Entra en «Aplicaciones instaladas».\n"
-                + "3. Elige «Candado» y actívalo.");
-        l.addView(Pinta.boton(this, "Abrir Accesibilidad", true, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                abrir(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            }
-        }), Pinta.ancho(this, 24));
-        l.addView(Pinta.texto(this, "¿Sale «Ajuste restringido»?", 18, Pinta.TEXTO, true), Pinta.ancho(this, 32));
-        l.addView(Pinta.texto(this, "Es normal en apps instaladas fuera de Play Store. Intenta activarlo una vez, vuelve "
-                + "aquí, abre la ficha de la app, toca los tres puntos de arriba y elige «Permitir ajustes "
-                + "restringidos». Después repite los pasos.", 16, Pinta.SUAVE, false), Pinta.ancho(this, 8));
+    private void pasoPermisos(LinearLayout l) {
+        cabecera(l, "Activa el candado", "Faltan estos permisos. Candado solo mira qué app se abre: no lee la pantalla "
+                + "ni lo que escribes, y no usa internet.");
+        Uri yo = Uri.fromParts("package", getPackageName(), null);
+        permiso(l, "1. Datos de uso", "Para saber qué app se abre. Busca «Candado» en la lista y actívalo.",
+                Apps.usoPermitido(this), new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        permiso(l, "2. Aparecer encima", "Para tapar la app hasta que pongas la huella. Busca «Candado» y actívalo.",
+                Apps.encimaPermitido(this), new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, yo));
+        permiso(l, "3. Batería sin límite", "Para que el móvil no lo apague. Pulsa «Permitir».",
+                Apps.bateriaPermitida(this), new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, yo));
+        l.addView(Pinta.texto(this, "¿Sale «Ajuste restringido» o no se puede tocar?", 18, Pinta.TEXTO, true),
+                Pinta.ancho(this, 32));
+        l.addView(Pinta.texto(this, "Es normal en apps instaladas fuera de Play Store. Abre la ficha de la app, toca los "
+                + "tres puntos de arriba y elige «Permitir ajustes restringidos». Después vuelve aquí y repite el paso.",
+                16, Pinta.SUAVE, false), Pinta.ancho(this, 8));
         l.addView(Pinta.boton(this, "Abrir la ficha de la app", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -342,6 +360,19 @@ public final class MainActivity extends Activity {
                         Uri.fromParts("package", getPackageName(), null)));
             }
         }), Pinta.ancho(this, 16));
+    }
+
+    private void permiso(LinearLayout l, String titulo, String texto, boolean dado, final Intent i) {
+        l.addView(Pinta.texto(this, titulo, 18, Pinta.TEXTO, true), Pinta.ancho(this, 26));
+        l.addView(Pinta.texto(this, dado ? "✓ Hecho" : texto, 16, dado ? Pinta.ACENTO : Pinta.SUAVE, false),
+                Pinta.ancho(this, 4));
+        if (dado) return;
+        l.addView(Pinta.boton(this, "Activar", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                abrir(i);
+            }
+        }), Pinta.ancho(this, 12));
     }
 
     private void abrir(Intent i) {

@@ -14,9 +14,8 @@ App para Android (9 o posterior) que pide la huella para abrir las apps que elij
 
 1. Abre `candado.apk` en el móvil y permite instalar apps de ese origen. Si no deja, desactiva mientras tanto Ajustes > Seguridad y privacidad > Bloqueador automático.
 2. Abre Candado y lee el QR con la app Authenticator, mejor en otro móvil de casa. Escribe el código que sale.
-3. Pulsa «Abrir Accesibilidad» > Aplicaciones instaladas > Candado, y actívalo. Si sale «Ajuste restringido»: ficha de la app > tres puntos > Permitir ajustes restringidos, y repite.
-4. En cuanto se activa, Ajustes ya pide la huella. Vuelve a Candado y marca las apps.
-5. Si deja de funcionar al cabo de unos días: Ajustes > Batería > Límites de uso en segundo plano > Aplicaciones que nunca se suspenden, y añade Candado.
+3. Da los tres permisos que pide: Datos de uso, Aparecer encima y Batería sin límite. Si sale «Ajuste restringido»: ficha de la app > tres puntos > Permitir ajustes restringidos, y repite.
+4. Entra con la huella y marca las apps. Desde ese momento, Ajustes también pide la huella.
 
 ## Ocultar las apps del escritorio
 
@@ -28,7 +27,8 @@ Lo hace el propio Samsung, porque Android no deja que una app oculte otras: mant
 - Con el modo seguro de Samsung (mantener pulsado «Apagar») Android para todas las apps instaladas, también esta. Es un hueco, pero también la salida si pierdes el Authenticator: desde ahí se puede desinstalar.
 - Los avisos y las miniaturas de apps recientes pueden seguir enseñando contenido.
 - Si el Authenticator está en el mismo móvil y sin su propio bloqueo, quien tenga el móvil desbloqueado puede ver el código.
-- Algunas apps de bancos avisan o no se abren si hay un servicio de Accesibilidad activo.
+- Tarda una fracción de segundo en tapar la app, así que puede verse un instante.
+- Android deja parar cualquier app desde el panel de apps activas en segundo plano. Candado intenta volver a arrancar solo en un minuto o dos.
 - El teléfono, el teclado y las apps Authenticator no se pueden bloquear.
 
 ## Compilar

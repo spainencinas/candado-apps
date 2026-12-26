@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app">Candado</string>
-    <string name="servicio">Mira qué app se abre y pide la huella en las que hayas elegido. No lee la pantalla ni lo que escribes.</string>
     <color name="fondo">#10231F</color>
     <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">#F2C14E</item>

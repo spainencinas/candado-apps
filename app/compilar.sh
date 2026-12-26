@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Compila candado.apk sin Gradle. En Ubuntu:
 #   apt install default-jdk aapt apksigner zipalign dalvik-exchange
-# Necesita: ANDROID_JAR (android.jar de la API 34 o 35), JAR_RECURSOS (el de la API 33, si aapt2 es antiguo), LLAVE (almacén de firma) y CLAVE_LLAVE.
+# Necesita: ANDROID_JAR (android.jar de la API 34 o 35), JAR_RECURSOS (el de la API 34, si aapt2 es antiguo), LLAVE (almacén de firma) y CLAVE_LLAVE.
 # Para publicar una versión nueva, sube VERSION.
 set -e
 cd "$(dirname "$0")"
