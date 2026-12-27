@@ -139,7 +139,7 @@ public final class MainActivity extends Activity {
 
     private void inicio() {
         bloqueadas = datos.bloqueadas();
-        if (pantalla.equals("inicio")) {
+        if (pantalla.equals("inicio") && !datos.descansa()) {
             cargar();
             return;
         }
@@ -151,6 +151,20 @@ public final class MainActivity extends Activity {
         arriba.addView(Pinta.texto(this, "Tus apps", 26, Pinta.TEXTO, true));
         arriba.addView(Pinta.texto(this, "Toca una para abrirla.", 15, Pinta.SUAVE, false), Pinta.ancho(this, 4));
         l.addView(arriba);
+
+        if (datos.descansa()) {
+            LinearLayout d = Pinta.columna(this);
+            d.setPadding(m, 0, m, Pinta.dp(this, 12));
+            d.addView(Pinta.texto(this, "Candado está desactivado hasta " + finDescanso() + ". Las apps, las webs y los "
+                    + "Ajustes se abren sin huella.", 16, Pinta.ERROR, true));
+            d.addView(Pinta.boton(this, "Activar ahora", true, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    descansar(0);
+                }
+            }), Pinta.ancho(this, 10));
+            l.addView(d);
+        }
 
         GridView g = new GridView(this);
         g.setNumColumns(GridView.AUTO_FIT);
@@ -177,6 +191,14 @@ public final class MainActivity extends Activity {
                 lista();
             }
         }), Pinta.ancho(this, 0));
+        if (!datos.descansa()) {
+            abajo.addView(Pinta.boton(this, "Desactivar un rato", false, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    elegirDescanso();
+                }
+            }), Pinta.ancho(this, 10));
+        }
         abajo.addView(Pinta.boton(this, "Ocultarlas del escritorio", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -187,6 +209,38 @@ public final class MainActivity extends Activity {
         Pinta.poner(this, l);
         filtrar();
         cargar();
+    }
+
+    private static final long MINUTO = 60000;
+    private static final long[] RATOS = {5 * MINUTO, 15 * MINUTO, 30 * MINUTO, 60 * MINUTO, 180 * MINUTO, 1440 * MINUTO};
+    private static final String[] RATOS_TXT = {"5 minutos", "15 minutos", "30 minutos", "1 hora", "3 horas", "1 día"};
+
+    private void elegirDescanso() {
+        new AlertDialog.Builder(this).setTitle("¿Cuánto tiempo lo desactivo?")
+                .setItems(RATOS_TXT, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int i) {
+                        descansar(RATOS[i]);
+                    }
+                }).setNegativeButton("Cancelar", null).show();
+    }
+
+    /** Desactiva el candado ese tiempo; con 0 lo vuelve a activar. */
+    private void descansar(long ms) {
+        datos.descansar(ms);
+        if (ms == 0) VigilanteService.REGLAS.cerrarTodo();
+        WebService.refrescar();
+        Toast.makeText(this, ms == 0 ? "Candado activado" : "Desactivado hasta " + finDescanso(), Toast.LENGTH_LONG).show();
+        boolean enLista = pantalla.equals("lista");
+        pantalla = "";
+        if (enLista) lista();
+        else inicio();
+    }
+
+    private String finDescanso() {
+        java.util.Date f = new java.util.Date(datos.finDescanso());
+        String h = android.text.format.DateFormat.getTimeFormat(this).format(f);
+        return android.text.format.DateUtils.isToday(f.getTime()) ? "las " + h : "mañana a las " + h;
     }
 
     private void lanzar(String app) {
@@ -464,6 +518,17 @@ public final class MainActivity extends Activity {
         LinearLayout l = Pinta.columna(this);
         int m = Pinta.dp(this, 20);
         l.setPadding(m, 0, m, Pinta.dp(this, 8));
+
+        final boolean parado = datos.descansa();
+        l.addView(opcion(parado ? "Desactivado hasta " + finDescanso() : "Desactivar un rato", parado
+                ? "Toca para activarlo ahora." : "Elige de 5 minutos a 1 día. Después se activa solo.", null,
+                new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (parado) descansar(0);
+                else elegirDescanso();
+            }
+        }));
 
         final Switch s = new Switch(this);
         s.setChecked(datos.proteger());

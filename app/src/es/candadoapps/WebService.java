@@ -82,6 +82,11 @@ public final class WebService extends VpnService {
         yo.montar(true);
     }
 
+    /** Al desactivar o reactivar Candado: que los navegadores olviden lo que tuvieran apuntado. */
+    static void refrescar() {
+        if (yo != null) yo.montar(true);
+    }
+
     static void cerrar() {
         if (abiertasHasta == 0) return;
         abiertasHasta = 0;
@@ -191,6 +196,7 @@ public final class WebService extends VpnService {
     private final class Tunel extends Thread {
         private final ParcelFileDescriptor f;
         private final Set<String> webs;
+        private final Datos datos = new Datos(WebService.this);
         private final FileDescriptor[] aviso;
         private final ThreadPoolExecutor equipo = new ThreadPoolExecutor(12, 12, 20, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<Runnable>(200), new ThreadPoolExecutor.DiscardOldestPolicy());
@@ -255,7 +261,7 @@ public final class WebService extends VpnService {
                 return;
             }
             final String web = Dns.regla(nombre, webs);
-            if (web != null && !abiertas()) {
+            if (web != null && !abiertas() && !datos.descansa()) {
                 escribir(Dns.vuelta(p, Dns.noExiste(d)));
                 reloj.post(new Runnable() {
                     @Override

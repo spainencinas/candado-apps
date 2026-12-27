@@ -53,6 +53,7 @@ public final class VigilanteService extends Service {
     private Set<String> vistos = new HashSet<>();
     private long desde;
     private volatile boolean mirando;
+    private boolean descansaba;
 
     static void arrancar(Context c) {
         if (!Apps.permisos(c) || !new Datos(c).configurado()) return;
@@ -68,11 +69,27 @@ public final class VigilanteService extends Service {
         public void run() {
             if (!mirando) return;
             try {
+                boolean d = datos.descansa();
+                if (descansaba && !d) reloj.post(finDescanso);
+                descansaba = d;
                 leer();
             } catch (RuntimeException e) {
                 // Un fallo suelto no debe parar la vigilancia.
             }
             mirar.postDelayed(this, CADA_MS);
+        }
+    };
+
+    /** Se acabó el rato desactivado: todo vuelve a pedir la huella, también la app que esté abierta ahora. */
+    private final Runnable finDescanso = new Runnable() {
+        @Override
+        public void run() {
+            REGLAS.cerrarTodo();
+            WebService.refrescar();
+            if (bloqueada(ultima) && !BloqueoActivity.delante()) {
+                tapar();
+                pedir(ultima);
+            }
         }
     };
 
@@ -233,7 +250,7 @@ public final class VigilanteService extends Service {
     }
 
     private boolean bloqueada(String app) {
-        if (!datos.configurado() || app.isEmpty()) return false;
+        if (!datos.configurado() || app.isEmpty() || datos.descansa()) return false;
         return datos.bloqueadas().contains(app) || datos.proteger() && Apps.sensible(app);
     }
 
@@ -301,7 +318,7 @@ public final class VigilanteService extends Service {
 
     /** Un navegador ha intentado abrir una web bloqueada. Solo se pide la huella si se está usando ese navegador. */
     static void webPedida(String web) {
-        if (yo == null || BloqueoActivity.delante() || WebService.abiertas()) return;
+        if (yo == null || BloqueoActivity.delante() || WebService.abiertas() || yo.datos.descansa()) return;
         long ahora = SystemClock.elapsedRealtime();
         if (ahora - yo.ultimaWeb < 3000 || !yo.mirando || !Apps.navegadores(yo).contains(yo.ultima)) return;
         yo.ultimaWeb = ahora;

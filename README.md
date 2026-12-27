@@ -7,6 +7,7 @@ App para Android (9 o posterior) que pide la huella para abrir las apps que elij
 - Si alguien añade otra huella al móvil, también pide el código.
 - Tras 5 códigos malos hay que esperar: 30 segundos, 1 minuto, 2 minutos... hasta 1 hora.
 - «Tus apps»: dentro de Candado están las apps bloqueadas y se abren desde ahí sin pedir la huella otra vez.
+- «Desactivar un rato»: de 5 minutos a 1 día. Mientras tanto nada pide la huella, salvo Candado. Después se activa solo.
 - Al apagar la pantalla se vuelve a cerrar todo.
 - Webs bloqueadas (Family Link, Nintendo o las que añadas): el navegador no las abre hasta poner la huella. Luego quedan abiertas 10 minutos o hasta apagar la pantalla.
 - No manda datos a nadie. Usa internet solo para pasar al DNS de siempre las búsquedas de direcciones de los navegadores y para buscar versiones nuevas aquí.

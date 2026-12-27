@@ -75,6 +75,22 @@ final class Datos {
         return Math.abs(System.currentTimeMillis() - p.getLong("intento", 0)) < 300000;
     }
 
+    // --- Desactivado un rato ---
+
+    void descansar(long ms) {
+        p.edit().putLong("descansoHora", System.currentTimeMillis())
+                .putLong("descansoMarcha", SystemClock.elapsedRealtime()).putLong("descansoMs", ms).commit();
+    }
+
+    boolean descansa() {
+        return Reglas.descansa(p.getLong("descansoHora", 0), p.getLong("descansoMarcha", 0), p.getLong("descansoMs", 0),
+                System.currentTimeMillis(), SystemClock.elapsedRealtime());
+    }
+
+    long finDescanso() {
+        return p.getLong("descansoHora", 0) + p.getLong("descansoMs", 0);
+    }
+
     // --- Authenticator ---
 
     boolean configurado() {

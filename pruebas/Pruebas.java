@@ -41,6 +41,13 @@ public class Pruebas {
         ok(Reglas.esperaMs(4) == 0 && Reglas.esperaMs(5) == 30000 && Reglas.esperaMs(6) == 60000
                 && Reglas.esperaMs(500) == 3600000, "esperas");
 
+        ok(!Reglas.descansa(0, 0, 0, 5000, 5000), "sin descanso");
+        ok(Reglas.descansa(1000000, 5000, 300000, 1299999, 304999), "descansa");
+        ok(!Reglas.descansa(1000000, 5000, 300000, 1300000, 305000), "se acaba");
+        ok(!Reglas.descansa(1000000, 5000, 300000, 1100000, 400000), "atrasar la hora no lo alarga");
+        ok(!Reglas.descansa(1000000, 5000, 300000, 900000, 6000), "hora anterior al inicio");
+        ok(Reglas.descansa(1000000, 500000, 86400000, 2000000, 1000), "sigue tras reiniciar");
+
         // Pregunta de verdad por www.Nintendo.com dentro de un paquete IPv4/UDP.
         byte[] d = {0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 'w', 'w', 'w', 8, 'N', 'i', 'n', 't', 'e', 'n', 'd', 'o',
                 3, 'c', 'o', 'm', 0, 0, 1, 0, 1};
